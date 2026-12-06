@@ -230,9 +230,9 @@
         <div class="row-label">問題表示時間（1問の時間）</div>
         <div class="opts" data-key="totSec">
           <button type="button" data-val="2">2秒</button>
+          <button type="button" data-val="2.5">2.5秒</button>
           <button type="button" data-val="3">3秒</button>
           <button type="button" data-val="4">4秒</button>
-          <button type="button" data-val="5">5秒</button>
         </div>
       </div>
       <div class="row">
@@ -277,9 +277,9 @@
           <span class="lab">問題表示</span>
           <div class="opts" data-key="totSec">
             <button class="small" type="button" data-val="2">2秒</button>
+            <button class="small" type="button" data-val="2.5">2.5秒</button>
             <button class="small" type="button" data-val="3">3秒</button>
             <button class="small" type="button" data-val="4">4秒</button>
-            <button class="small" type="button" data-val="5">5秒</button>
           </div>
         </div>
         <div class="sec-group">
@@ -375,7 +375,7 @@
   var DEFAULTS = { kind:"mix", level:"easy", count:20, totSec:4, qSec:2, sound:true };
   var KIND_NAME = { add:"足し算", sub:"引き算", mul:"かけ算", div:"割り算", mix:"全部まぜる" };
   var LEVEL_NAME = { easy:"やさしい", normal:"ふつう" };
-  var ALLOWED = { kind:["add","sub","mul","div","mix"], level:["easy","normal"], count:[10,20,30,40,50], totSec:[2,3,4,5], qSec:[1,1.5,2] };
+  var ALLOWED = { kind:["add","sub","mul","div","mix"], level:["easy","normal"], count:[10,20,30,40,50], totSec:[2,2.5,3,4], qSec:[1,1.5,2] };
   var STRING_KEYS = { kind:true, level:true };
 
   function loadSettings(){
