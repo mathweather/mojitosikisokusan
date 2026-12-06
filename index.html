@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>文字式速算フラッシュ</title>
+<style>
+  :root{
+    --board:#1f4a37;
+    --board2:#255a43;
+    --frame:#7a4f2a;
+    --chalk:#f4f1e8;
+    --chalk-dim:rgba(244,241,232,.55);
+    --yellow:#ffe66d;
+    --pink:#ff9fb0;
+    --blue:#9fd8ff;
+    --line:rgba(244,241,232,.35);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--frame);
+    color:var(--chalk);
+    font-family:"UD デジタル 教科書体 N-B","UD Digi Kyokasho N-B","BIZ UDPGothic","Hiragino Maru Gothic ProN","Hiragino Sans","Meiryo","Noto Sans JP",sans-serif;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;-webkit-user-select:none;
+  }
+  .app{
+    height:100vh;height:100dvh;
+    padding:10px;
+    display:flex;
+  }
+  .board{
+    flex:1;min-width:0;
+    border-radius:10px;
+    background:
+      radial-gradient(ellipse at 20% 15%, rgba(255,255,255,.06), transparent 55%),
+      radial-gradient(ellipse at 80% 85%, rgba(255,255,255,.05), transparent 50%),
+      linear-gradient(160deg,var(--board2),var(--board));
+    box-shadow:inset 0 0 40px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;
+    padding:12px 16px;
+    overflow:auto;
+  }
+  .screen{display:none;flex:1;flex-direction:column;min-height:0}
+  .screen.active{display:flex}
+
+  /* 上のバー */
+  .topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .title{font-size:clamp(20px,2.6vw,34px);font-weight:700;letter-spacing:.05em}
+  .sub{font-size:clamp(14px,1.6vw,20px);color:var(--chalk-dim)}
+  .spacer{flex:1}
+  .progress{
+    font-size:clamp(22px,3vw,40px);font-weight:700;
+    border:2px solid var(--line);border-radius:999px;
+    padding:2px 22px;min-width:120px;text-align:center;
+  }
+
+  /* ボタン */
+  button{
+    font:inherit;color:var(--chalk);
+    background:rgba(0,0,0,.12);
+    border:2px solid var(--chalk-dim);
+    border-radius:14px;
+    min-height:48px;padding:6px 14px;
+    font-size:clamp(15px,1.5vw,20px);font-weight:700;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  button:active{transform:scale(.97)}
+  button.on{background:var(--chalk);color:var(--board);border-color:var(--chalk)}
+  button.small{min-height:44px;padding:4px 12px;font-size:clamp(14px,1.3vw,18px)}
+  a.home{
+    display:inline-flex;align-items:center;
+    min-height:44px;padding:4px 12px;
+    color:var(--chalk);background:rgba(0,0,0,.12);
+    border:2px solid var(--chalk-dim);border-radius:14px;
+    font-size:clamp(14px,1.3vw,18px);font-weight:700;
+    text-decoration:none;white-space:nowrap;
+  }
+  a.home:active{transform:scale(.97)}
+  .btn-start{background:var(--yellow);color:#3a3000;border-color:var(--yellow);font-size:clamp(22px,2.6vw,32px);padding:10px 40px;min-height:64px}
+  .btn-next{border-color:var(--yellow);color:var(--yellow)}
+  .btn-pause.paused{background:var(--pink);border-color:var(--pink);color:#3a0010}
+
+  /* はじめの画面 */
+  .setup{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;max-width:1000px;width:100%;margin:0 auto;padding:16px 0}
+  .row{display:flex;flex-direction:column;gap:8px}
+  .row-label{font-size:clamp(16px,1.7vw,22px);color:var(--chalk-dim)}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opts button{flex:1 1 0;min-width:64px}
+  .setup .opts.kind button{min-width:110px;min-height:60px;font-size:clamp(18px,2vw,26px)}
+  .start-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+
+  /* 出題画面 */
+  .stage{
+    flex:1;min-height:0;
+    display:flex;gap:14px;
+    margin:10px 0;
+  }
+  .panel{
+    position:relative;
+    border:2px dashed var(--line);border-radius:14px;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;min-width:0;min-height:120px;
+  }
+  .panel.q{flex:3}
+  .panel.a{flex:2}
+  .panel-label{position:absolute;top:8px;left:14px;font-size:clamp(14px,1.4vw,20px);color:var(--chalk-dim)}
+  .paused-badge{position:absolute;top:8px;right:14px;font-size:clamp(14px,1.4vw,20px);color:var(--pink);display:none}
+  .paused-badge.show{display:block}
+  .expr{white-space:nowrap;font-weight:700;line-height:1;display:inline-block;padding:0 .2em}
+  .panel.a .expr{color:var(--yellow);opacity:0;transition:opacity .25s}
+  .panel.a .expr.show{opacity:1}
+  /* 太いマイナス記号 */
+  .mi{display:inline-block;width:.52em;height:.12em;background:currentColor;border-radius:.05em;vertical-align:.29em;margin:0 .05em}
+  .op{margin:0 .18em}
+  .op .mi{margin:0}
+  /* 文字（教科書のような斜めの字体） */
+  .v{font-family:"Times New Roman","Cambria","Georgia",serif;font-style:italic;font-weight:700;margin:0 .04em 0 .02em}
+  .pa{font-weight:400;margin:0 .03em}
+
+  .controls{display:flex;flex-direction:column;gap:8px}
+  .ctrl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .ctrl-row > button{flex:1 1 auto}
+  .sec-group{display:flex;align-items:center;gap:6px;flex:1 1 300px;flex-wrap:wrap}
+  .sec-group .lab{font-size:clamp(13px,1.3vw,17px);color:var(--chalk-dim);white-space:nowrap}
+  .sec-group .opts{flex:1;flex-wrap:nowrap}
+  .sec-group .opts button{min-width:0;padding:4px 6px}
+  .keyhint{font-size:clamp(12px,1.1vw,15px);color:var(--chalk-dim);text-align:center}
+
+  /* おわりの画面 */
+  .end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}
+  .end h2{font-size:clamp(56px,10vw,140px);color:var(--yellow)}
+  .end p{font-size:clamp(22px,3vw,40px)}
+
+  @media (max-width:760px){
+    .app{padding:6px}
+    .board{padding:10px}
+    .stage{flex-direction:column}
+    .panel.q,.panel.a{flex:1}
+    .progress{min-width:90px;padding:2px 14px}
+    .keyhint{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+<div class="board">
+
+  <!-- はじめの画面 -->
+  <section class="screen active" id="scr-setup">
+    <div class="topbar">
+      <a class="home" href="/">← 数学倉庫</a>
+      <div class="title">文字式速算フラッシュ</div>
+      <div class="spacer"></div>
+      <button class="small js-sound" type="button">効果音 オン</button>
+      <button class="small js-fs" type="button">⛶ 全画面</button>
+    </div>
+    <div class="setup">
+      <div class="row">
+        <div class="row-label">問題の種類</div>
+        <div class="opts kind" data-key="kind">
+          <button type="button" data-val="add">足し算</button>
+          <button type="button" data-val="sub">引き算</button>
+          <button type="button" data-val="mul">かけ算</button>
+          <button type="button" data-val="div">割り算</button>
+          <button type="button" data-val="mix">全部まぜる</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">難しさ</div>
+        <div class="opts kind" data-key="level">
+          <button type="button" data-val="easy">やさしい</button>
+          <button type="button" data-val="normal">ふつう</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">問題数</div>
+        <div class="opts" data-key="count">
+          <button type="button" data-val="10">10問</button>
+          <button type="button" data-val="20">20問</button>
+          <button type="button" data-val="30">30問</button>
+          <button type="button" data-val="40">40問</button>
+          <button type="button" data-val="50">50問</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">答えが出るまで</div>
+        <div class="opts" data-key="qSec">
+          <button type="button" data-val="2">2秒</button>
+          <button type="button" data-val="1.5">1.5秒</button>
+          <button type="button" data-val="1">1秒</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">答えを見せる時間</div>
+        <div class="opts" data-key="aSec">
+          <button type="button" data-val="2">2秒</button>
+          <button type="button" data-val="1.5">1.5秒</button>
+          <button type="button" data-val="1">1秒</button>
+        </div>
+      </div>
+      <div class="start-row">
+        <button class="btn-start" type="button" id="btn-start">▶ スタート</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 出題画面 -->
+  <section class="screen" id="scr-play">
+    <div class="topbar">
+      <div class="sub" id="play-mode"></div>
+      <div class="spacer"></div>
+      <div class="progress" id="progress">1 / 20</div>
+      <div class="spacer"></div>
+      <button class="small js-sound" type="button">効果音 オン</button>
+      <button class="small js-fs" type="button">⛶ 全画面</button>
+    </div>
+    <div class="stage">
+      <div class="panel q" id="panel-q">
+        <div class="panel-label">もんだい</div>
+        <div class="paused-badge" id="paused-badge">一時停止中</div>
+        <div class="expr" id="q-expr"></div>
+      </div>
+      <div class="panel a" id="panel-a">
+        <div class="panel-label">こたえ</div>
+        <div class="expr" id="a-expr"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="ctrl-row">
+        <div class="sec-group">
+          <span class="lab">答えまで</span>
+          <div class="opts" data-key="qSec">
+            <button class="small" type="button" data-val="2">2秒</button>
+            <button class="small" type="button" data-val="1.5">1.5秒</button>
+            <button class="small" type="button" data-val="1">1秒</button>
+          </div>
+        </div>
+        <div class="sec-group">
+          <span class="lab">答えを見せる</span>
+          <div class="opts" data-key="aSec">
+            <button class="small" type="button" data-val="2">2秒</button>
+            <button class="small" type="button" data-val="1.5">1.5秒</button>
+            <button class="small" type="button" data-val="1">1秒</button>
+          </div>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <button class="btn-pause" type="button" id="btn-pause">⏸ 一時停止</button>
+        <button type="button" id="btn-prev">◀ 戻る</button>
+        <button class="btn-next" type="button" id="btn-next">次へ ▶</button>
+        <button type="button" id="btn-restart">↺ 最初から</button>
+        <button type="button" id="btn-home">はじめの画面へ</button>
+      </div>
+      <div class="keyhint">キーボード：スペース＝一時停止／再開　→＝次へ　←＝戻る</div>
+    </div>
+  </section>
+
+  <!-- おわりの画面 -->
+  <section class="screen" id="scr-end">
+    <div class="topbar">
+      <a class="home" href="/">← 数学倉庫</a>
+      <div class="spacer"></div>
+      <button class="small js-sound" type="button">効果音 オン</button>
+      <button class="small js-fs" type="button">⛶ 全画面</button>
+    </div>
+    <div class="end">
+      <h2>おわり！</h2>
+      <p id="end-msg">20問 おつかれさま</p>
+      <div class="start-row">
+        <button class="btn-start" type="button" id="btn-again">もう一度</button>
+        <button type="button" id="btn-end-home" style="min-height:64px;padding:10px 30px">はじめの画面へ</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 設定の保存 ---------- */
+  var STORE_KEY = "mojitosikisokusan-settings-v1";
+  var DEFAULTS = { kind:"mix", level:"easy", count:20, qSec:2, aSec:2, sound:true };
+  var KIND_NAME = { add:"足し算", sub:"引き算", mul:"かけ算", div:"割り算", mix:"全部まぜる" };
+  var LEVEL_NAME = { easy:"やさしい", normal:"ふつう" };
+  var ALLOWED = { kind:["add","sub","mul","div","mix"], level:["easy","normal"], count:[10,20,30,40,50], qSec:[2,1.5,1], aSec:[2,1.5,1] };
+  var STRING_KEYS = { kind:true, level:true };
+
+  function loadSettings(){
+    var s = Object.assign({}, DEFAULTS);
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      if(raw){
+        var o = JSON.parse(raw);
+        Object.keys(ALLOWED).forEach(function(k){
+          if(o && ALLOWED[k].indexOf(o[k]) >= 0) s[k] = o[k];
+        });
+        if(o && typeof o.sound === "boolean") s.sound = o.sound;
+      }
+    }catch(e){}
+    return s;
+  }
+  function saveSettings(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(settings)); }catch(e){}
+  }
+  var settings = loadSettings();
+
+  /* ---------- 式を書く道具（画面用HTMLと文字の両方を作る） ---------- */
+  var MI = '<span class="mi"></span>';
+  function W(){ this.h = ""; this.t = ""; }
+  W.prototype.num = function(n){ this.h += n; this.t += n; return this; };
+  W.prototype.minus = function(){ this.h += MI; this.t += "−"; return this; };
+  W.prototype.v = function(L){ this.h += '<i class="v">' + L + '</i>'; this.t += L; return this; };
+  W.prototype.op = function(o){ this.h += '<span class="op">' + (o === "−" ? MI : o) + '</span>'; this.t += " " + o + " "; return this; };
+  W.prototype.open = function(){ this.h += '<span class="pa">(</span>'; this.t += "("; return this; };
+  W.prototype.close = function(){ this.h += '<span class="pa">)</span>'; this.t += ")"; return this; };
+  // 項の大きさ部分（1x は x と書く）
+  W.prototype.body = function(c, L){
+    var m = Math.abs(c);
+    if(L){ if(m !== 1) this.num(m); this.v(L); }
+    else this.num(m);
+    return this;
+  };
+  // 式の先頭の項
+  W.prototype.lead = function(c, L){ if(c < 0) this.minus(); return this.body(c, L); };
+  // 2つ目以降の項（＋／− をつける）
+  W.prototype.follow = function(c, L){ this.op(c < 0 ? "−" : "+"); return this.body(c, L); };
+  // 項の並び
+  W.prototype.terms = function(list){
+    var self = this;
+    list.forEach(function(tm, i){ if(i === 0) self.lead(tm.c, tm.L); else self.follow(tm.c, tm.L); });
+    return this;
+  };
+  // ×や÷のあとの数・項（負ならかっこ）
+  W.prototype.factor = function(c, L){
+    if(c < 0){ this.open().minus().body(c, L).close(); }
+    else this.body(c, L);
+    return this;
+  };
+
+  // かっこの中身の並び
+  function inner(p, q, L, constFirst){
+    return constFirst ? [{c:q},{c:p,L:L}] : [{c:p,L:L},{c:q}];
+  }
+  // 答え（項の順番は問題に合わせる。0の項は書かない）
+  function answer(c, k, L, constFirst){
+    var list = constFirst ? [{c:k},{c:c,L:L}] : [{c:c,L:L},{c:k}];
+    list = list.filter(function(tm){ return tm.c !== 0; });
+    var w = new W();
+    if(list.length === 0) w.num(0); else w.terms(list);
+    return w;
+  }
+
+  /* ---------- 問題づくり ---------- */
+  var LETTERS = ["a","b","x","y"];
+  function rint(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+  function pick(arr){ return arr[rint(0, arr.length-1)]; }
+  function sg(easy){ return easy ? 1 : (Math.random() < 0.5 ? -1 : 1); }
+  function mag(easy){ return easy ? rint(1,9) : (Math.random() < 0.25 ? rint(10,20) : rint(1,9)); }
+
+  // 足し算・引き算（同類項をまとめる。項は2つだけ：例 4a + 7a）
+  function genAddSub(op, easy, L){
+    var plus = op === "add";
+    var a, c, special = Math.random() < 0.15;
+    if(special && !(easy && plus)){
+      // 答えが 0, x, −x になる問題
+      var t = easy ? pick([0,1]) : pick([0,1,-1]);
+      c = easy ? rint(1,8) : mag(false);
+      a = plus ? t - c : t + c;
+    }else if(easy){
+      if(plus){ a = rint(1,9); c = rint(1,9); }
+      else { a = rint(3,9); c = rint(1,a-2); }
+    }else{
+      a = sg(false)*mag(false); c = mag(false);
+    }
+    if(a === 0) return null;
+    var cc = plus ? a + c : a - c;
+    var second = plus ? c : -c;
+    var w = new W().terms([{c:a,L:L},{c:second,L:L}]);
+    return { q:w, a:answer(cc, 0, L, false), ac:cc, ak:0 };
+  }
+
+  // かけ算
+  function genMul(easy, L){
+    var form = pick(easy ? ["tn","nt","np","pn","nxp"] : ["tn","nt","np","pn","nxp","neg"]);
+    var w = new W(), n;
+    if(form === "tn" || form === "nt"){
+      var c = sg(easy)*(easy ? rint(2,9) : (Math.random() < 0.2 ? rint(10,15) : rint(2,9)));
+      n = sg(easy)*rint(2,9);
+      if(form === "tn") w.lead(c, L).op("×").factor(n);
+      else w.factor(n).op("×").factor(c, L);
+      return { q:w, a:answer(c*n, 0, L, false), ac:c*n, ak:0 };
+    }
+    var p = sg(easy)*rint(1,9), q = sg(easy)*rint(1,9);
+    var constFirst = Math.random() < 0.3;
+    var ins = inner(p, q, L, constFirst);
+    n = form === "neg" ? -1 : sg(easy)*rint(2,9);
+    if(form === "np"){ w.lead(n); w.open().terms(ins).close(); }
+    else if(form === "neg"){ w.minus().open().terms(ins).close(); }
+    else if(form === "pn"){ w.open().terms(ins).close().op("×").factor(n); }
+    else { w.factor(n).op("×").open().terms(ins).close(); }
+    return { q:w, a:answer(n*p, n*q, L, constFirst), ac:n*p, ak:n*q };
+  }
+
+  // 割り算（必ずわり切れる）
+  function genDiv(easy, L){
+    var n = sg(easy)*rint(2,9);
+    var maxDividend = easy ? 45 : 90;
+    var w = new W();
+    if(Math.random() < 0.45){
+      var r = sg(easy)*(easy ? rint(1,9) : rint(1,12));
+      if(Math.abs(n*r) > maxDividend) return null;
+      w.lead(n*r, L).op("÷").factor(n);
+      return { q:w, a:answer(r, 0, L, false), ac:r, ak:0 };
+    }
+    var r2 = sg(easy)*(easy ? rint(1,5) : rint(1,9));
+    var s = sg(easy)*(easy ? rint(1,5) : rint(1,9));
+    if(Math.abs(n*r2) > maxDividend || Math.abs(n*s) > maxDividend) return null;
+    var constFirst = Math.random() < 0.3;
+    w.open().terms(inner(n*r2, n*s, L, constFirst)).close().op("÷").factor(n);
+    return { q:w, a:answer(r2, s, L, constFirst), ac:r2, ak:s };
+  }
+
+  function makeOne(op, level){
+    var easy = level === "easy";
+    var lim = easy ? 20 : 50;
+    for(var i=0; i<1000; i++){
+      var L = pick(LETTERS);
+      var p = op === "add" || op === "sub" ? genAddSub(op, easy, L)
+            : op === "mul" ? genMul(easy, L) : genDiv(easy, L);
+      if(!p) continue;
+      if(Math.abs(p.ac) > lim || Math.abs(p.ak) > lim) continue;
+      return { op:op, level:level, letter:L, qText:p.q.t, qHTML:p.q.h, aText:p.a.t, aHTML:p.a.h, ac:p.ac, ak:p.ak };
+    }
+    return null;
+  }
+
+  function makeSet(kind, level, count){
+    // 全部まぜる：4種類を同じくらいの数ずつ、順番はばらばらに
+    var order = [];
+    if(kind === "mix"){
+      while(order.length < count){
+        var four = ["add","sub","mul","div"];
+        for(var j=3; j>0; j--){ var r = rint(0,j); var tmp = four[j]; four[j] = four[r]; four[r] = tmp; }
+        order = order.concat(four);
+      }
+    }
+    var list = [], used = {};
+    for(var i=0; i<count; i++){
+      var op = kind === "mix" ? order[i] : kind;
+      var p, tries = 0;
+      do{
+        p = makeOne(op, level);
+        tries++;
+      }while(used[p.qText] && tries < 500);
+      used[p.qText] = true;
+      list.push(p);
+    }
+    return list;
+  }
+
+  // テスト用に外から使えるようにする
+  window.__moji = { makeOne:makeOne, makeSet:makeSet };
+
+  /* ---------- 効果音 ---------- */
+  var audioCtx = null;
+  function unlockAudio(){
+    if(audioCtx) return;
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(AC) audioCtx = new AC();
+    }catch(e){ audioCtx = null; }
+  }
+  document.addEventListener("pointerdown", unlockAudio, { once:false, passive:true });
+  document.addEventListener("keydown", unlockAudio);
+  function beep(){
+    if(!settings.sound || !audioCtx) return;
+    try{
+      if(audioCtx.state === "suspended") audioCtx.resume();
+      var t = audioCtx.currentTime;
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+0.18);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t+0.2);
+    }catch(e){}
+  }
+
+  /* ---------- 画面 ---------- */
+  var $ = function(id){ return document.getElementById(id); };
+  function show(id){
+    ["scr-setup","scr-play","scr-end"].forEach(function(s){ $(s).classList.toggle("active", s === id); });
+    if(id === "scr-play") fitAll();
+  }
+
+  function refreshOptions(){
+    document.querySelectorAll(".opts[data-key]").forEach(function(box){
+      var key = box.getAttribute("data-key");
+      box.querySelectorAll("button").forEach(function(b){
+        b.classList.toggle("on", String(settings[key]) === b.getAttribute("data-val"));
+      });
+    });
+    document.querySelectorAll(".js-sound").forEach(function(b){
+      b.textContent = settings.sound ? "効果音 オン" : "効果音 オフ";
+      b.classList.toggle("on", settings.sound);
+    });
+  }
+
+  document.querySelectorAll(".opts[data-key]").forEach(function(box){
+    var key = box.getAttribute("data-key");
+    box.addEventListener("click", function(e){
+      var b = e.target.closest("button"); if(!b) return;
+      var v = b.getAttribute("data-val");
+      settings[key] = STRING_KEYS[key] ? v : Number(v);
+      saveSettings(); refreshOptions();
+    });
+  });
+  document.querySelectorAll(".js-sound").forEach(function(b){
+    b.addEventListener("click", function(){
+      settings.sound = !settings.sound;
+      saveSettings(); refreshOptions();
+      if(settings.sound){ unlockAudio(); beep(); }
+    });
+  });
+
+  /* ---------- 全画面 ---------- */
+  var root = document.documentElement;
+  var fsSupported = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  function isFs(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function refreshFs(){
+    document.querySelectorAll(".js-fs").forEach(function(b){
+      b.style.display = fsSupported ? "" : "none";
+      b.textContent = isFs() ? "⛶ 全画面を終了" : "⛶ 全画面";
+    });
+    setTimeout(fitAll, 120);
+  }
+  document.querySelectorAll(".js-fs").forEach(function(b){
+    b.addEventListener("click", function(){
+      try{
+        if(isFs()){
+          (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        }else{
+          var p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+          if(p && p.catch) p.catch(function(){});
+        }
+      }catch(e){}
+    });
+  });
+  document.addEventListener("fullscreenchange", refreshFs);
+  document.addEventListener("webkitfullscreenchange", refreshFs);
+
+  /* ---------- 文字の大きさを枠に合わせる ---------- */
+  function fit(el, panel){
+    var w = panel.clientWidth - 24, h = panel.clientHeight - 50;
+    if(w <= 0 || h <= 0) return;
+    var size = Math.min(h * 0.7, 220);
+    el.style.fontSize = size + "px";
+    var sw = el.scrollWidth;
+    if(sw > w) el.style.fontSize = Math.max(14, size * w / sw) + "px";
+  }
+  function fitAll(){
+    if(!$("scr-play").classList.contains("active")) return;
+    fit($("q-expr"), $("panel-q"));
+    fit($("a-expr"), $("panel-a"));
+  }
+  window.addEventListener("resize", fitAll);
+
+  /* ---------- 進行 ---------- */
+  var st = { list:[], idx:0, phase:"q", elapsed:0, paused:false, running:false };
+  var lastTick = 0;
+
+  function render(){
+    var p = st.list[st.idx];
+    $("progress").textContent = (st.idx+1) + " / " + st.list.length;
+    $("q-expr").innerHTML = p.qHTML;
+    $("q-expr").setAttribute("aria-label", p.qText);
+    $("a-expr").innerHTML = p.aHTML;
+    $("a-expr").setAttribute("aria-label", p.aText);
+    $("a-expr").classList.toggle("show", st.phase === "a");
+    $("btn-pause").textContent = st.paused ? "▶ 再開" : "⏸ 一時停止";
+    $("btn-pause").classList.toggle("paused", st.paused);
+    $("paused-badge").classList.toggle("show", st.paused);
+    fitAll();
+  }
+  function goTo(i){
+    st.idx = i; st.phase = "q"; st.elapsed = 0;
+    render();
+  }
+  function reveal(){
+    st.phase = "a"; st.elapsed = 0;
+    $("a-expr").classList.add("show");
+    beep();
+  }
+  function next(){
+    if(st.idx < st.list.length-1) goTo(st.idx+1);
+    else finish();
+  }
+  function prev(){ goTo(Math.max(0, st.idx-1)); }
+  function togglePause(){ st.paused = !st.paused; render(); }
+  function finish(){
+    st.running = false;
+    $("end-msg").textContent = st.list.length + "問 おつかれさま";
+    show("scr-end");
+  }
+  function startGame(){
+    st.list = makeSet(settings.kind, settings.level, settings.count);
+    st.paused = false; st.running = true;
+    $("play-mode").textContent = KIND_NAME[settings.kind] + "・" + LEVEL_NAME[settings.level] + "・" + settings.count + "問";
+    show("scr-play");
+    goTo(0);
+    lastTick = performance.now();
+  }
+
+  setInterval(function(){
+    var now = performance.now(), dt = now - lastTick;
+    lastTick = now;
+    if(!st.running || st.paused) return;
+    st.elapsed += Math.min(dt, 500);
+    if(st.phase === "q" && st.elapsed >= settings.qSec*1000) reveal();
+    else if(st.phase === "a" && st.elapsed >= settings.aSec*1000) next();
+  }, 50);
+
+  $("btn-start").addEventListener("click", startGame);
+  $("btn-again").addEventListener("click", startGame);
+  $("btn-pause").addEventListener("click", togglePause);
+  $("btn-prev").addEventListener("click", prev);
+  $("btn-next").addEventListener("click", next);
+  $("btn-restart").addEventListener("click", function(){ st.paused = false; st.running = true; goTo(0); });
+  function home(){ st.running = false; show("scr-setup"); }
+  $("btn-home").addEventListener("click", home);
+  $("btn-end-home").addEventListener("click", home);
+
+  /* ---------- キーボード操作（出題中のみ） ---------- */
+  function playing(){ return $("scr-play").classList.contains("active"); }
+  document.addEventListener("keydown", function(e){
+    if(!playing()) return;
+    if(e.key === " " || e.key === "Spacebar"){
+      e.preventDefault();
+      if(!e.repeat) togglePause();
+    }else if(e.key === "ArrowRight"){
+      e.preventDefault(); next();
+    }else if(e.key === "ArrowLeft"){
+      e.preventDefault(); prev();
+    }
+  });
+  // スペースでボタンが押されてしまうのを防ぐ
+  document.addEventListener("keyup", function(e){
+    if(playing() && (e.key === " " || e.key === "Spacebar")) e.preventDefault();
+  });
+
+  refreshOptions();
+  refreshFs();
+})();
+</script>
+</body>
+</html>
