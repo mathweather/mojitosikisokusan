@@ -134,7 +134,30 @@
   .end h2{font-size:clamp(56px,10vw,140px);color:var(--yellow)}
   .end p{font-size:clamp(22px,3vw,40px)}
 
+  .btn-list{min-height:56px;padding:8px 28px;font-size:clamp(18px,2vw,24px);border-color:var(--blue);color:var(--blue)}
+
+  /* 問題と答えの一覧 */
+  .list{
+    flex:1;min-height:0;overflow:auto;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));
+    grid-auto-rows:auto;
+    gap:10px;align-content:start;
+    margin-top:12px;padding-bottom:8px;
+  }
+  .item{
+    display:flex;align-items:center;flex-wrap:wrap;column-gap:10px;row-gap:4px;
+    border:2px dashed var(--line);border-radius:12px;
+    padding:10px 14px;
+    font-size:clamp(20px,1.9vw,28px);font-weight:700;
+  }
+  .item > span{white-space:nowrap}
+  .item .no{font-size:.6em;color:var(--chalk-dim);min-width:2.2em}
+  .item .eq{color:var(--chalk-dim)}
+  .item .ans{color:var(--yellow)}
+  .list.hide-ans .ans,.list.hide-ans .eq{visibility:hidden}
+
   @media (max-width:760px){
+    .list{grid-template-columns:1fr}
     .app{padding:6px}
     .board{padding:10px}
     .stage{flex-direction:column}
@@ -273,7 +296,20 @@
         <button class="btn-start" type="button" id="btn-again">もう一度</button>
         <button type="button" id="btn-end-home" style="min-height:64px;padding:10px 30px">はじめの画面へ</button>
       </div>
+      <button type="button" id="btn-list" class="btn-list">📋 問題と答えの一覧</button>
     </div>
+  </section>
+
+  <!-- 問題と答えの一覧 -->
+  <section class="screen" id="scr-list">
+    <div class="topbar">
+      <button type="button" id="btn-list-back">← おわりの画面へ</button>
+      <div class="title">問題と答えの一覧</div>
+      <div class="spacer"></div>
+      <button class="small" type="button" id="btn-list-ans">答えをかくす</button>
+      <button class="small js-fs" type="button">⛶ 全画面</button>
+    </div>
+    <div class="list" id="list"></div>
   </section>
 
 </div>
@@ -496,7 +532,7 @@
   /* ---------- 画面 ---------- */
   var $ = function(id){ return document.getElementById(id); };
   function show(id){
-    ["scr-setup","scr-play","scr-end"].forEach(function(s){ $(s).classList.toggle("active", s === id); });
+    ["scr-setup","scr-play","scr-end","scr-list"].forEach(function(s){ $(s).classList.toggle("active", s === id); });
     if(id === "scr-play") fitAll();
   }
 
@@ -636,6 +672,31 @@
   function home(){ st.running = false; show("scr-setup"); }
   $("btn-home").addEventListener("click", home);
   $("btn-end-home").addEventListener("click", home);
+
+  /* ---------- 問題と答えの一覧 ---------- */
+  var listHideAns = false;
+  function refreshListAns(){
+    $("list").classList.toggle("hide-ans", listHideAns);
+    $("btn-list-ans").textContent = listHideAns ? "答えを見せる" : "答えをかくす";
+  }
+  function showList(){
+    var html = "";
+    st.list.forEach(function(p, i){
+      html += '<div class="item" aria-label="' + (i+1) + "．" + p.qText + " ＝ " + p.aText + '">' +
+        '<span class="no">' + (i+1) + '</span>' +
+        '<span class="q">' + p.qHTML + '</span>' +
+        '<span class="eq">＝</span>' +
+        '<span class="ans">' + p.aHTML + '</span></div>';
+    });
+    $("list").innerHTML = html;
+    $("list").scrollTop = 0;
+    listHideAns = false;
+    refreshListAns();
+    show("scr-list");
+  }
+  $("btn-list").addEventListener("click", showList);
+  $("btn-list-back").addEventListener("click", function(){ show("scr-end"); });
+  $("btn-list-ans").addEventListener("click", function(){ listHideAns = !listHideAns; refreshListAns(); });
 
   /* ---------- キーボード操作（出題中のみ） ---------- */
   function playing(){ return $("scr-play").classList.contains("active"); }
