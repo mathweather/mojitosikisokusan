@@ -112,8 +112,9 @@
   .paused-badge{position:absolute;top:8px;right:14px;font-size:clamp(14px,1.4vw,20px);color:var(--pink);display:none}
   .paused-badge.show{display:block}
   .expr{white-space:nowrap;font-weight:700;line-height:1;display:inline-block;padding:0 .2em}
-  .panel.a .expr{color:var(--yellow);opacity:0;transition:opacity .25s}
-  .panel.a .expr.show{opacity:1}
+  /* 答えは出るときだけふわっと出す。消すときは一瞬で消す（次の問題で答えの残像が見えないように） */
+  .panel.a .expr{color:var(--yellow);opacity:0;transition:none}
+  .panel.a .expr.show{opacity:1;transition:opacity .25s}
   /* 太いマイナス記号 */
   .mi{display:inline-block;width:.52em;height:.12em;background:currentColor;border-radius:.05em;vertical-align:.29em;margin:0 .05em}
   .op{margin:0 .18em}
@@ -161,8 +162,8 @@
   .zoom-stage .panel.q{flex:2}
   .steps-panel{flex:3;justify-content:flex-start;padding-left:4%}
   .steps{display:flex;flex-direction:column;gap:.18em;font-weight:700;line-height:1.05;padding-top:.6em}
-  .steps .line{white-space:nowrap;visibility:hidden;opacity:0;transition:opacity .25s}
-  .steps .line.show{visibility:visible;opacity:1}
+  .steps .line{white-space:nowrap;visibility:hidden;opacity:0;transition:none}
+  .steps .line.show{visibility:visible;opacity:1;transition:opacity .25s}
   .steps .line .eqs{color:var(--chalk-dim);margin-right:.3em}
   .steps .line.last{color:var(--yellow)}
   .btn-step{background:var(--yellow);color:#3a3000;border-color:var(--yellow);flex:2 1 auto !important}
@@ -735,9 +736,11 @@
     $("progress").textContent = (st.idx+1) + " / " + st.list.length;
     $("q-expr").innerHTML = p.qHTML;
     $("q-expr").setAttribute("aria-label", p.qText);
-    $("a-expr").innerHTML = p.aHTML;
-    $("a-expr").setAttribute("aria-label", p.aText);
-    $("a-expr").classList.toggle("show", st.phase === "a");
+    // 答えは、先にかくしてから中身を入れかえる
+    var ae = $("a-expr");
+    ae.classList.toggle("show", st.phase === "a");
+    ae.innerHTML = p.aHTML;
+    ae.setAttribute("aria-label", p.aText);
     $("btn-pause").textContent = st.paused ? "▶ 再開" : "⏸ 一時停止";
     $("btn-pause").classList.toggle("paused", st.paused);
     $("paused-badge").classList.toggle("show", st.paused);
