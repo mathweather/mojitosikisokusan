@@ -736,15 +736,25 @@
     $("progress").textContent = (st.idx+1) + " / " + st.list.length;
     $("q-expr").innerHTML = p.qHTML;
     $("q-expr").setAttribute("aria-label", p.qText);
-    // 答えは、先にかくしてから中身を入れかえる
-    var ae = $("a-expr");
-    ae.classList.toggle("show", st.phase === "a");
-    ae.innerHTML = p.aHTML;
-    ae.setAttribute("aria-label", p.aText);
+    setAnswer(st.phase === "a");
     $("btn-pause").textContent = st.paused ? "▶ 再開" : "⏸ 一時停止";
     $("btn-pause").classList.toggle("paused", st.paused);
     $("paused-badge").classList.toggle("show", st.paused);
     fitAll();
+  }
+  // 答えの欄：かくすときは中身を空にする（問題の間は答えがどこにも無いので、絶対に見えない）
+  function setAnswer(visible){
+    var ae = $("a-expr"), p = st.list[st.idx];
+    if(visible){
+      ae.innerHTML = p.aHTML;
+      ae.setAttribute("aria-label", p.aText);
+      fit(ae, $("panel-a"));
+      ae.classList.add("show");
+    }else{
+      ae.classList.remove("show");
+      ae.innerHTML = "";
+      ae.removeAttribute("aria-label");
+    }
   }
   function goTo(i){
     st.idx = i; st.phase = "q"; st.elapsed = 0;
@@ -752,7 +762,7 @@
   }
   function reveal(){
     st.phase = "a"; st.elapsed = 0;
-    $("a-expr").classList.add("show");
+    setAnswer(true);
     beep();
   }
   function next(){
