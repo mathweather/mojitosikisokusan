@@ -155,6 +155,17 @@
   .item{cursor:pointer}
   .item:hover{border-color:var(--chalk-dim);background:rgba(0,0,0,.08)}
   .item:active{transform:scale(.99)}
+  /* 1問を大きく映す（途中式） */
+  .zoom-stage{flex-direction:column}
+  .zoom-stage .panel.q{flex:2}
+  .steps-panel{flex:3;justify-content:flex-start;padding-left:4%}
+  .steps{display:flex;flex-direction:column;gap:.18em;font-weight:700;line-height:1.05;padding-top:.6em}
+  .steps .line{white-space:nowrap;visibility:hidden;opacity:0;transition:opacity .25s}
+  .steps .line.show{visibility:visible;opacity:1}
+  .steps .line .eqs{color:var(--chalk-dim);margin-right:.3em}
+  .steps .line.last{color:var(--yellow)}
+  .btn-step{background:var(--yellow);color:#3a3000;border-color:var(--yellow);flex:2 1 auto !important}
+  .btn-step.done{background:rgba(0,0,0,.12);color:var(--chalk);border-color:var(--chalk-dim)}
   .list-hint{font-size:clamp(13px,1.3vw,17px);color:var(--chalk-dim);margin-top:8px}
   .item .no{font-size:.6em;color:var(--chalk-dim);min-width:2.2em}
   .item .eq{color:var(--chalk-dim)}
@@ -327,23 +338,23 @@
       <div class="spacer"></div>
       <button class="small js-fs" type="button">⛶ 全画面</button>
     </div>
-    <div class="stage">
+    <div class="stage zoom-stage">
       <div class="panel q" id="zoom-panel-q">
         <div class="panel-label">もんだい</div>
         <div class="expr" id="zoom-q"></div>
       </div>
-      <div class="panel a" id="zoom-panel-a">
-        <div class="panel-label">こたえ</div>
-        <div class="expr" id="zoom-a"></div>
+      <div class="panel steps-panel" id="zoom-panel-s">
+        <div class="panel-label">途中式とこたえ</div>
+        <div class="steps" id="zoom-steps"></div>
       </div>
     </div>
     <div class="controls">
       <div class="ctrl-row">
         <button type="button" id="btn-zoom-prev">◀ 前の問題</button>
-        <button class="btn-pause" type="button" id="btn-zoom-ans">答えを見せる</button>
-        <button class="btn-next" type="button" id="btn-zoom-next">次の問題 ▶</button>
+        <button class="btn-step" type="button" id="btn-zoom-step">次の手順 ▼</button>
+        <button type="button" id="btn-zoom-next">次の問題 ▶</button>
       </div>
-      <div class="keyhint">キーボード：スペース＝答えを見せる／かくす　→＝次の問題　←＝前の問題</div>
+      <div class="keyhint">キーボード：スペース＝次の手順（全部出たあとは、かくす）　→＝次の問題　←＝前の問題</div>
     </div>
   </section>
 
@@ -414,6 +425,20 @@
     return this;
   };
 
+  W.prototype.bopen = function(){ this.h += '<span class="pa">{</span>'; this.t += "{"; return this; };
+  W.prototype.bclose = function(){ this.h += '<span class="pa">}</span>'; this.t += "}"; return this; };
+
+  // 分配法則の途中式：n × 項 + n × 項（nFirst=false なら 項 × n）
+  function distStep(n, ins, nFirst){
+    var w = new W();
+    ins.forEach(function(tm, i){
+      if(i > 0) w.op("+");
+      if(nFirst) w.factor(n).op("×").factor(tm.c, tm.L);
+      else w.factor(tm.c, tm.L).op("×").factor(n);
+    });
+    return w;
+  }
+
   // かっこの中身の並び
   function inner(p, q, L, constFirst){
     return constFirst ? [{c:q},{c:p,L:L}] : [{c:p,L:L},{c:q}];
@@ -431,82 +456,103 @@
   var LETTERS = ["a","b","x","y"];
   function rint(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
   function pick(arr){ return arr[rint(0, arr.length-1)]; }
-  function sg(easy){ return easy ? 1 : (Math.random() < 0.5 ? -1 : 1); }
+  // pos＝true なら正の数だけ、false ならマイナスも出る
+  function sg(pos){ return pos ? 1 : (Math.random() < 0.5 ? -1 : 1); }
   function mag(easy){ return easy ? rint(1,9) : (Math.random() < 0.25 ? rint(10,20) : rint(1,9)); }
 
-  // 足し算・引き算（同類項をまとめる。項は2つだけ：例 4a + 7a）
-  function genAddSub(op, easy, L){
+  // 足し算・引き算（同類項をまとめる。項は2つだけ：例 4a + 7a、−3a + 5a）
+  function genAddSub(op, easy, pos, L){
     var plus = op === "add";
-    var a, c, special = Math.random() < 0.15;
-    if(special && !(easy && plus)){
+    var a, c, special = Math.random() < (easy && !pos ? 0.07 : 0.15);
+    if(special && !(pos && plus)){
       // 答えが 0, x, −x になる問題
-      var t = easy ? pick([0,1]) : pick([0,1,-1]);
+      var t = pos ? pick([0,1]) : pick([0,1,-1]);
       c = easy ? rint(1,8) : mag(false);
       a = plus ? t - c : t + c;
-    }else if(easy){
+    }else if(pos){
       if(plus){ a = rint(1,9); c = rint(1,9); }
       else { a = rint(3,9); c = rint(1,a-2); }
     }else{
-      a = sg(false)*mag(false); c = mag(false);
+      a = sg(false)*mag(easy); c = mag(easy);
     }
     if(a === 0) return null;
     var cc = plus ? a + c : a - c;
     var second = plus ? c : -c;
     var w = new W().terms([{c:a,L:L},{c:second,L:L}]);
-    return { q:w, a:answer(cc, 0, L, false), ac:cc, ak:0 };
+    // 途中式：(4 + 7)a
+    var s1 = new W().open().lead(a).follow(second).close().v(L);
+    return { q:w, steps:[s1], a:answer(cc, 0, L, false), ac:cc, ak:0, hasNeg: a < 0 || cc < 0 };
   }
 
   // かけ算
-  function genMul(easy, L){
-    var form = pick(easy ? ["tn","nt","np","pn","nxp"] : ["tn","nt","np","pn","nxp","neg"]);
+  function genMul(easy, pos, L){
+    var form = pick(pos ? ["tn","nt","np","pn","nxp"] : ["tn","nt","np","pn","nxp","neg"]);
     var w = new W(), n;
     if(form === "tn" || form === "nt"){
-      var c = sg(easy)*(easy ? rint(2,9) : (Math.random() < 0.2 ? rint(10,15) : rint(2,9)));
-      n = sg(easy)*rint(2,9);
-      if(form === "tn") w.lead(c, L).op("×").factor(n);
-      else w.factor(n).op("×").factor(c, L);
-      return { q:w, a:answer(c*n, 0, L, false), ac:c*n, ak:0 };
+      var c = sg(pos)*(easy ? rint(2,9) : (Math.random() < 0.2 ? rint(10,15) : rint(2,9)));
+      n = sg(pos)*rint(2,9);
+      // 途中式：2 × 6 × x
+      var s0 = new W();
+      if(form === "tn"){ w.lead(c, L).op("×").factor(n); s0.factor(c).op("×").factor(n).op("×").v(L); }
+      else { w.factor(n).op("×").factor(c, L); s0.factor(n).op("×").factor(c).op("×").v(L); }
+      return { q:w, steps:[s0], a:answer(c*n, 0, L, false), ac:c*n, ak:0, hasNeg: c < 0 || n < 0 };
     }
-    var p = sg(easy)*rint(1,9), q = sg(easy)*rint(1,9);
+    var p = sg(pos)*rint(1,9), q = sg(pos)*rint(1,9);
     var constFirst = Math.random() < 0.3;
     var ins = inner(p, q, L, constFirst);
-    n = form === "neg" ? -1 : sg(easy)*rint(2,9);
+    n = form === "neg" ? -1 : sg(pos)*rint(2,9);
     if(form === "np"){ w.lead(n); w.open().terms(ins).close(); }
     else if(form === "neg"){ w.minus().open().terms(ins).close(); }
     else if(form === "pn"){ w.open().terms(ins).close().op("×").factor(n); }
     else { w.factor(n).op("×").open().terms(ins).close(); }
-    return { q:w, a:answer(n*p, n*q, L, constFirst), ac:n*p, ak:n*q };
+    // 途中式：2 × 3x + 2 × 5
+    var s2 = distStep(n, ins, form !== "pn");
+    return { q:w, steps:[s2], a:answer(n*p, n*q, L, constFirst), ac:n*p, ak:n*q, hasNeg: n < 0 || p < 0 || q < 0 };
   }
 
   // 割り算（必ずわり切れる）
-  function genDiv(easy, L){
-    var n = sg(easy)*rint(2,9);
+  function genDiv(easy, pos, L){
+    var n = sg(pos)*rint(2,9);
     var maxDividend = easy ? 45 : 90;
     var w = new W();
     if(Math.random() < 0.45){
-      var r = sg(easy)*(easy ? rint(1,9) : rint(1,12));
+      var r = sg(pos)*(easy ? rint(1,9) : rint(1,12));
       if(Math.abs(n*r) > maxDividend) return null;
       w.lead(n*r, L).op("÷").factor(n);
-      return { q:w, a:answer(r, 0, L, false), ac:r, ak:0 };
+      // 途中式：(12 ÷ 4)x、{66 ÷ (−6)}x
+      var s3 = new W();
+      if(n < 0) s3.bopen(); else s3.open();
+      s3.lead(n*r).op("÷").factor(n);
+      if(n < 0) s3.bclose(); else s3.close();
+      s3.v(L);
+      return { q:w, steps:[s3], a:answer(r, 0, L, false), ac:r, ak:0, hasNeg: n < 0 || r < 0 };
     }
-    var r2 = sg(easy)*(easy ? rint(1,5) : rint(1,9));
-    var s = sg(easy)*(easy ? rint(1,5) : rint(1,9));
+    var r2 = sg(pos)*(easy ? rint(1,5) : rint(1,9));
+    var s = sg(pos)*(easy ? rint(1,5) : rint(1,9));
     if(Math.abs(n*r2) > maxDividend || Math.abs(n*s) > maxDividend) return null;
     var constFirst = Math.random() < 0.3;
-    w.open().terms(inner(n*r2, n*s, L, constFirst)).close().op("÷").factor(n);
-    return { q:w, a:answer(r2, s, L, constFirst), ac:r2, ak:s };
+    var dv = inner(n*r2, n*s, L, constFirst);
+    w.open().terms(dv).close().op("÷").factor(n);
+    // 途中式：28x ÷ 4 − 8 ÷ 4
+    var s4 = new W().lead(dv[0].c, dv[0].L).op("÷").factor(n).follow(dv[1].c, dv[1].L).op("÷").factor(n);
+    return { q:w, steps:[s4], a:answer(r2, s, L, constFirst), ac:r2, ak:s, hasNeg: n < 0 || r2 < 0 || s < 0 };
   }
 
   function makeOne(op, level){
     var easy = level === "easy";
     var lim = easy ? 20 : 50;
+    // やさしい：半分くらいの問題にマイナスを入れる（残りは正の数だけ）
+    var pos = easy && Math.random() < 0.5;
+    var needNeg = easy && !pos;
     for(var i=0; i<1000; i++){
       var L = pick(LETTERS);
-      var p = op === "add" || op === "sub" ? genAddSub(op, easy, L)
-            : op === "mul" ? genMul(easy, L) : genDiv(easy, L);
+      var p = op === "add" || op === "sub" ? genAddSub(op, easy, pos, L)
+            : op === "mul" ? genMul(easy, pos, L) : genDiv(easy, pos, L);
       if(!p) continue;
+      if(needNeg && !p.hasNeg) continue;
       if(Math.abs(p.ac) > lim || Math.abs(p.ak) > lim) continue;
-      return { op:op, level:level, letter:L, qText:p.q.t, qHTML:p.q.h, aText:p.a.t, aHTML:p.a.h, ac:p.ac, ak:p.ak };
+      return { op:op, level:level, letter:L, hasNeg:!!p.hasNeg, qText:p.q.t, qHTML:p.q.h, aText:p.a.t, aHTML:p.a.h, ac:p.ac, ak:p.ak,
+               stepsText:p.steps.map(function(s){ return s.t; }), stepsHTML:p.steps.map(function(s){ return s.h; }) };
     }
     return null;
   }
@@ -643,8 +689,19 @@
     }
     if($("scr-zoom").classList.contains("active")){
       fit($("zoom-q"), $("zoom-panel-q"));
-      fit($("zoom-a"), $("zoom-panel-a"));
+      fitSteps();
     }
+  }
+  // 途中式（何行か）を枠に収める
+  function fitSteps(){
+    var panel = $("zoom-panel-s"), el = $("zoom-steps");
+    var w = panel.clientWidth * 0.92 - 24, h = panel.clientHeight - 40;
+    if(w <= 0 || h <= 0) return;
+    var size = 120;
+    el.style.fontSize = size + "px";
+    var sw = el.scrollWidth, sh = el.scrollHeight;
+    var k = Math.min(1, w / sw, h / sh);
+    el.style.fontSize = Math.max(14, Math.floor(size * k)) + "px";
   }
   window.addEventListener("resize", fitAll);
 
@@ -739,26 +796,40 @@
   $("btn-list-ans").addEventListener("click", function(){ listHideAns = !listHideAns; refreshListAns(); });
 
   /* ---------- 1問を大きく映す ---------- */
-  var zoom = { idx:0, showAns:false, listScroll:0 };
-  function renderZoom(){
+  // shown＝出ている行の数（途中式の行＋最後の答えの行）
+  var zoom = { idx:0, shown:0, total:0, listScroll:0 };
+  function refreshZoomSteps(){
+    var lines = $("zoom-steps").querySelectorAll(".line");
+    lines.forEach(function(ln, i){ ln.classList.toggle("show", i < zoom.shown); });
+    var btn = $("btn-zoom-step");
+    var done = zoom.shown >= zoom.total;
+    btn.textContent = done ? "途中式をかくす" : "次の手順 ▼（" + zoom.shown + " / " + zoom.total + "）";
+    btn.classList.toggle("done", done);
+  }
+  function zoomTo(i){
+    zoom.idx = Math.max(0, Math.min(st.list.length-1, i));
     var p = st.list[zoom.idx];
     $("zoom-no").textContent = (zoom.idx+1) + " / " + st.list.length;
     $("zoom-q").innerHTML = p.qHTML;
     $("zoom-q").setAttribute("aria-label", p.qText);
-    $("zoom-a").innerHTML = p.aHTML;
-    $("zoom-a").setAttribute("aria-label", p.aText);
-    $("zoom-a").classList.toggle("show", zoom.showAns);
-    $("btn-zoom-ans").textContent = zoom.showAns ? "答えをかくす" : "答えを見せる";
+    var rows = p.stepsHTML.map(function(h, k){ return { h:h, t:p.stepsText[k] }; });
+    rows.push({ h:p.aHTML, t:p.aText });
+    var html = "";
+    rows.forEach(function(r, k){
+      html += '<div class="line' + (k === rows.length-1 ? " last" : "") + '" aria-label="＝ ' + r.t + '">' +
+              '<span class="eqs">＝</span>' + r.h + '</div>';
+    });
+    $("zoom-steps").innerHTML = html;
+    zoom.total = rows.length; zoom.shown = 0;
     $("btn-zoom-prev").disabled = zoom.idx === 0;
     $("btn-zoom-next").disabled = zoom.idx === st.list.length-1;
+    refreshZoomSteps();
     fitAll();
   }
-  function zoomTo(i){
-    zoom.idx = Math.max(0, Math.min(st.list.length-1, i));
-    zoom.showAns = false;
-    renderZoom();
+  function zoomStep(){
+    zoom.shown = zoom.shown >= zoom.total ? 0 : zoom.shown + 1;
+    refreshZoomSteps();
   }
-  function toggleZoomAns(){ zoom.showAns = !zoom.showAns; renderZoom(); }
   function openZoom(i){
     zoom.listScroll = $("list").scrollTop;
     show("scr-zoom");
@@ -779,14 +850,14 @@
   });
   $("btn-zoom-prev").addEventListener("click", function(){ zoomTo(zoom.idx-1); });
   $("btn-zoom-next").addEventListener("click", function(){ zoomTo(zoom.idx+1); });
-  $("btn-zoom-ans").addEventListener("click", toggleZoomAns);
+  $("btn-zoom-step").addEventListener("click", zoomStep);
 
   /* ---------- キーボード操作（出題中のみ） ---------- */
   function playing(){ return $("scr-play").classList.contains("active"); }
   function zooming(){ return $("scr-zoom").classList.contains("active"); }
   document.addEventListener("keydown", function(e){
     if(zooming()){
-      if(e.key === " " || e.key === "Spacebar"){ e.preventDefault(); if(!e.repeat) toggleZoomAns(); }
+      if(e.key === " " || e.key === "Spacebar"){ e.preventDefault(); if(!e.repeat) zoomStep(); }
       else if(e.key === "ArrowRight"){ e.preventDefault(); zoomTo(zoom.idx+1); }
       else if(e.key === "ArrowLeft"){ e.preventDefault(); zoomTo(zoom.idx-1); }
       return;
