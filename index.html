@@ -174,14 +174,40 @@
   .item .ans{color:var(--yellow)}
   .list.hide-ans .ans,.list.hide-ans .eq{visibility:hidden}
 
+  /* 効果音・全画面ボタン：PCでは文字、スマホでは絵だけ */
+  .js-sound .ico{display:none}
+
   @media (max-width:760px){
     .list{grid-template-columns:1fr}
     .app{padding:6px}
     .board{padding:10px}
     .stage{flex-direction:column}
     .panel.q,.panel.a{flex:1}
-    .progress{min-width:90px;padding:2px 14px}
     .keyhint{display:none}
+
+    /* 上のバーを1行にまとめる */
+    .topbar{gap:4px;flex-wrap:nowrap}
+    #scr-list .topbar{flex-wrap:wrap}
+    .topbar .title{font-size:14px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+    .topbar .sub{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+    #scr-play .topbar .spacer{display:none}
+    .js-sound .lbl,.js-fs .lbl{display:none}
+    .js-sound .ico{display:inline}
+    .js-sound,.js-fs{min-width:40px;padding:4px 6px;flex:none}
+    a.home{padding:4px 7px;font-size:12px;flex:none}
+    .progress{font-size:20px;min-width:0;padding:2px 12px;flex:none}
+
+    /* はじめの画面：スタートボタンまで1画面に収める */
+    .setup{gap:10px;padding:10px 0 4px}
+    .row{gap:4px}
+    .row-label{font-size:14px}
+    .setup .opts{flex-wrap:nowrap;gap:6px}
+    .setup .opts button{min-width:0;min-height:44px;padding:4px 2px;font-size:15px}
+    .setup .opts.kind[data-key="kind"]{display:grid;grid-template-columns:repeat(3,1fr)}
+    .setup .opts.kind[data-key="kind"] button[data-val="mix"]{grid-column:span 2}
+    .setup .opts.kind button{min-width:0;min-height:48px;font-size:18px}
+    .estimate{font-size:15px}
+    .btn-start{min-height:56px;padding:8px 36px;font-size:22px}
   }
 </style>
 </head>
@@ -645,7 +671,9 @@
     });
     $("estimate").textContent = estimateText();
     document.querySelectorAll(".js-sound").forEach(function(b){
-      b.textContent = settings.sound ? "効果音 オン" : "効果音 オフ";
+      var label = settings.sound ? "効果音 オン" : "効果音 オフ";
+      b.innerHTML = '<span class="ico">' + (settings.sound ? "🔊" : "🔇") + '</span><span class="lbl">' + label + '</span>';
+      b.setAttribute("aria-label", label);
       b.classList.toggle("on", settings.sound);
     });
   }
@@ -676,7 +704,9 @@
   function refreshFs(){
     document.querySelectorAll(".js-fs").forEach(function(b){
       b.style.display = fsSupported ? "" : "none";
-      b.textContent = isFs() ? "⛶ 全画面を終了" : "⛶ 全画面";
+      var label = isFs() ? "全画面を終了" : "全画面";
+      b.innerHTML = '⛶<span class="lbl"> ' + label + '</span>';
+      b.setAttribute("aria-label", label);
     });
     setTimeout(fitAll, 120);
   }
@@ -715,15 +745,20 @@
     }
   }
   // 途中式（何行か）を枠に収める
+  // 1行ずつ、枠の幅に合わせて大きさを決める（短い答えの行は大きく見える）
   function fitSteps(){
     var panel = $("zoom-panel-s"), el = $("zoom-steps");
     var w = panel.clientWidth * 0.92 - 24, h = panel.clientHeight - 40;
     if(w <= 0 || h <= 0) return;
-    var size = 120;
-    el.style.fontSize = size + "px";
-    var sw = el.scrollWidth, sh = el.scrollHeight;
-    var k = Math.min(1, w / sw, h / sh);
-    el.style.fontSize = Math.max(14, Math.floor(size * k)) + "px";
+    var lines = el.querySelectorAll(".line");
+    if(!lines.length) return;
+    var cap = Math.max(14, Math.min(110, h / lines.length / 1.4));
+    el.style.fontSize = Math.round(cap * 0.6) + "px";
+    lines.forEach(function(ln){
+      ln.style.fontSize = cap + "px";
+      var sw = ln.scrollWidth;
+      if(sw > w) ln.style.fontSize = Math.max(14, Math.floor(cap * w / sw)) + "px";
+    });
   }
   window.addEventListener("resize", fitAll);
 
