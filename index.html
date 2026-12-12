@@ -126,10 +126,6 @@
   .controls{display:flex;flex-direction:column;gap:8px}
   .ctrl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .ctrl-row > button{flex:1 1 auto}
-  .sec-group{display:flex;align-items:center;gap:6px;flex:1 1 300px;flex-wrap:wrap}
-  .sec-group .lab{font-size:clamp(13px,1.3vw,17px);color:var(--chalk-dim);white-space:nowrap}
-  .sec-group .opts{flex:1;flex-wrap:nowrap}
-  .sec-group .opts button{min-width:0;padding:4px 6px}
   .keyhint{font-size:clamp(12px,1.1vw,15px);color:var(--chalk-dim);text-align:center}
 
   /* おわりの画面 */
@@ -217,10 +213,6 @@
     .controls{gap:6px}
     .ctrl-row{gap:6px}
     .ctrl-row > button{min-height:44px;padding:4px 8px;font-size:16px}
-    .sec-group{gap:4px}
-    .sec-group .lab{font-size:12px;width:4.2em}
-    .sec-group .opts{gap:4px}
-    .sec-group .opts button{min-height:36px;font-size:14px;padding:2px 4px}
   }
 </style>
 </head>
@@ -311,25 +303,6 @@
       </div>
     </div>
     <div class="controls">
-      <div class="ctrl-row">
-        <div class="sec-group">
-          <span class="lab">問題表示</span>
-          <div class="opts" data-key="totSec">
-            <button class="small" type="button" data-val="2">2秒</button>
-            <button class="small" type="button" data-val="2.5">2.5秒</button>
-            <button class="small" type="button" data-val="3">3秒</button>
-            <button class="small" type="button" data-val="4">4秒</button>
-          </div>
-        </div>
-        <div class="sec-group">
-          <span class="lab">答えまで</span>
-          <div class="opts" data-key="qSec">
-            <button class="small" type="button" data-val="1">1秒</button>
-            <button class="small" type="button" data-val="1.5">1.5秒</button>
-            <button class="small" type="button" data-val="2">2秒</button>
-          </div>
-        </div>
-      </div>
       <div class="ctrl-row">
         <button class="btn-pause" type="button" id="btn-pause">⏸ 一時停止</button>
         <button type="button" id="btn-prev">◀ 戻る</button>
