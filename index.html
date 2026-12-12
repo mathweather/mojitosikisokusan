@@ -91,6 +91,7 @@
   .setup .opts.kind button{min-width:110px;min-height:60px;font-size:clamp(18px,2vw,26px)}
   .start-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:6px}
   .start-area{display:contents}
+  .estimate .nw{white-space:nowrap;display:inline-block}
   .estimate{text-align:center;font-size:clamp(17px,1.8vw,24px);color:var(--yellow)}
 
   /* 出題画面 */
@@ -212,6 +213,18 @@
     .controls{gap:6px}
     .ctrl-row{gap:6px}
     .ctrl-row > button{min-height:44px;padding:4px 8px;font-size:16px}
+  }
+
+  /* 縦のスマホで画面が低いとき（Safari の帯など）：はじめの画面を詰めて、スタートボタンまで見えるようにする */
+  @media (max-width:760px) and (orientation:portrait) and (max-height:620px){
+    .setup{gap:6px;padding:4px 0 2px}
+    .row{gap:2px}
+    .row-label{font-size:13px}
+    .setup .opts button{min-height:40px}
+    .setup .opts.kind button{min-height:42px;font-size:17px}
+    .start-area{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:2px}
+    .estimate{font-size:13px;text-align:left}
+    .btn-start{min-height:48px;padding:4px 22px;font-size:20px;white-space:nowrap}
   }
 
   /* スマホを横にしたとき：問題と答えを左右に並べて大きく見せる */
@@ -700,7 +713,9 @@
         if(key === "qSec") b.disabled = Number(b.getAttribute("data-val")) >= settings.totSec;
       });
     });
-    $("estimate").textContent = estimateText();
+    // 折り返すときは「＝」の前で切れるように、2つのかたまりにする
+    var est = estimateText().split(" ＝ ");
+    $("estimate").innerHTML = '<span class="nw">' + est[0] + '</span> <span class="nw">＝ ' + est[1] + '</span>';
     document.querySelectorAll(".js-sound").forEach(function(b){
       var label = settings.sound ? "効果音 オン" : "効果音 オフ";
       b.innerHTML = '<span class="ico">' + (settings.sound ? "🔊" : "🔇") + '</span><span class="lbl">' + label + '</span>';
