@@ -81,8 +81,6 @@
   }
   a.home:active{transform:scale(.97)}
   .btn-start{background:var(--yellow);color:#3a3000;border-color:var(--yellow);font-size:clamp(22px,2.6vw,32px);padding:10px 40px;min-height:64px}
-  .btn-next{border-color:var(--yellow);color:var(--yellow)}
-  .btn-pause.paused{background:var(--pink);border-color:var(--pink);color:#3a0010}
 
   /* はじめの画面 */
   .setup{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;max-width:1000px;width:100%;margin:0 auto;padding:16px 0}
@@ -304,9 +302,6 @@
     </div>
     <div class="controls">
       <div class="ctrl-row">
-        <button class="btn-pause" type="button" id="btn-pause">⏸ 一時停止</button>
-        <button type="button" id="btn-prev">◀ 戻る</button>
-        <button class="btn-next" type="button" id="btn-next">次へ ▶</button>
         <button type="button" id="btn-restart">↺ 最初から</button>
         <button type="button" id="btn-home">はじめの画面へ</button>
       </div>
@@ -758,8 +753,6 @@
     $("q-expr").innerHTML = p.qHTML;
     $("q-expr").setAttribute("aria-label", p.qText);
     setAnswer(st.phase === "a");
-    $("btn-pause").textContent = st.paused ? "▶ 再開" : "⏸ 一時停止";
-    $("btn-pause").classList.toggle("paused", st.paused);
     $("paused-badge").classList.toggle("show", st.paused);
     fitAll();
   }
@@ -817,9 +810,6 @@
 
   $("btn-start").addEventListener("click", startGame);
   $("btn-again").addEventListener("click", startGame);
-  $("btn-pause").addEventListener("click", togglePause);
-  $("btn-prev").addEventListener("click", prev);
-  $("btn-next").addEventListener("click", next);
   $("btn-restart").addEventListener("click", function(){ st.paused = false; st.running = true; goTo(0); });
   function home(){ st.running = false; show("scr-setup"); }
   $("btn-home").addEventListener("click", home);
